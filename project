@@ -1,0 +1,226 @@
+#include <iostream>
+#include <fstream>
+#include <cstring>
+#include <cctype>
+using namespace std;
+
+void menu();
+void dzien(char linia[100], int& p, ostream& output);
+void czas(char linia[100], int& p, ostream& output);
+void kierunek_wiatru(char linia[100], int& p, ostream& output);
+void predkosc_wiatru(char linia[100], int& p, ostream& output);
+void temperatura(char linia[100], int& p, ostream& output);
+void cisnienie(char linia[100], int& p, ostream& output);
+
+int main() {
+    cout << "Hello, Autor: Olga Kolodziej s193636" << endl;
+    menu();
+    return 0;
+}
+
+void menu() {
+    char przycisk;
+    while (1) {
+        cout << endl << "Wcisnij o aby pobrac dane i je wyswietlic" << endl << "wcisnij q zeby zakonczyc dzialanie programu" << endl;
+        cin >> przycisk;
+        switch (przycisk) {
+        case 'o':
+        case 'O': {
+            system("cls");
+            fstream iplik;
+            ofstream oplik;
+            char bufor[1000], linia[100];
+            int i = 0, m = 0;
+            int p = 0;
+            char przetworzone_dane[1000], dane[22][300];
+
+            iplik.open("Metar_Gdansk.txt", ios::in);
+            if (!iplik.good()) {
+                cout << "Plik nie istnieje!" << endl;
+                break;
+            }
+            oplik.open("pogoda_gd.txt", ios::out);
+
+            while (!iplik.eof()) {
+                iplik.read(bufor, sizeof(bufor) - 1);
+                streamsize dane_odczytane = iplik.gcount();
+                bufor[dane_odczytane] = '\0';
+                for (int j = 0; j < dane_odczytane; j++) {
+                    if (bufor[j] == '\n') {
+                        linia[i] = '\0';
+                        dzien(linia, p, oplik);
+                        czas(linia, p, oplik);
+                        kierunek_wiatru(linia, p, oplik);
+                        predkosc_wiatru(linia, p, oplik);
+                        temperatura(linia, p, oplik);
+                        cisnienie(linia, p, oplik);
+                        i = 0;
+                    }
+                    else {
+                        linia[i] = bufor[j];
+                        i++;
+                    }
+                }
+            }
+
+            iplik.close();
+            oplik.close();
+
+            ifstream file("pogoda_gd.txt");
+            if (!file) {
+                cout << "Nie mozna otworzyc pliku" << endl;
+                break;
+            }
+            while (file.read(przetworzone_dane, sizeof(przetworzone_dane - 1))) {
+                streamsize odczytane = file.gcount();
+                przetworzone_dane[odczytane] = '\0';
+                for (int k = 0; k < odczytane; k++) {
+                    if (przetworzone_dane[k] == '\n') {
+                        dane[0][m] = '\0';
+                        for (int o = 20; o > 0; o--) {
+                            for (int l = 0; l < 300; l++) {
+                                dane[o][l] = dane[o - 1][l];
+                            }
+                        }
+                        m = 0;
+                    }
+                    else {
+                        dane[0][m] = przetworzone_dane[k];
+                        m++;
+                    }
+                }
+            }
+            dane[0][m] = '\0';
+            for (int j = 19; j >= 0; j--) {
+                cout << dane[j] << '\n';
+            }
+            file.close();
+            break;
+        }
+        case 'q':
+        case 'Q':
+            return;
+        default:
+            system("cls");
+            cout << "Wcisnieto nieprawidlowy przycisk. Sprobuj ponownie." << endl;
+        }
+    }
+}
+
+void dzien(char linia[100], int& p, ostream& output) {
+    p = 0;
+    int data = 0;
+    output << "Dzien: ";
+    while (linia[p] != '\0') {
+        if (isdigit(linia[p])) {
+            if (data == 2) {
+                break;
+            }
+            output << linia[p];
+            data++;
+        }
+        p++;
+    }
+    output << endl;
+}
+void czas(char linia[100], int& p, ostream& output) {
+    int czas = 0;
+    output << "Czas UTC: ";
+    while (linia[p] != '\040') {
+        if (isdigit(linia[p])) {
+            if (czas == 4) {
+                break;
+            }
+            if (czas == 2) {
+                output << ":";
+            }
+            output << linia[p];
+            czas++;
+        }
+        p++;
+    }
+    output << endl;
+}
+
+void kierunek_wiatru(char linia[100], int& p, ostream& output) {
+    int stopnie = 0;
+    output << "Wiatr z kierunku ";
+    while (linia[p] != 'K') {
+        if (linia[p] == 'V' && linia[p + 1] == 'R' && linia[p + 2] == 'B' && linia[p + 3] == '0' && linia[p + 4] == '1') {
+            output << "Predkosc wiatru wynosi 3 wezly lub mniej, wiatr ma wiecej niz 3 wezly, ale zmienia sie o wiecej niz 180 stopni lub nie mozna okreslic kierunku" << endl;
+            p = p + 5;
+            break;
+        }
+        else if (linia[p] == '/' && linia[p + 1] == '/' && linia[p + 2] == '/') {
+            p = p + 2;
+            break;
+        }
+        else if (isdigit(linia[p])) {
+            if (stopnie == 3) {
+                break;
+            }
+            if (stopnie == 0 && linia[p] == '0') {
+                if (linia[p + 1] == '0') {
+                    p = p + 2;
+                    stopnie = stopnie + 2;
+                    continue;
+                }
+                else {
+                    p++;
+                    stopnie++;
+                    continue;
+                }
+            }
+            stopnie++;
+            output << linia[p];
+        }
+        p++;
+    }
+    output << " stopni";
+}
+
+void predkosc_wiatru(char linia[100], int& p, ostream& output) {
+    int predkosc = 0;
+    output << " predkosc ";
+    while (linia[p] != 'K') {
+        if (linia[p] == '/') {
+            p = p + 2;
+            output << "Nie mozna okreslic kierunku jak i predkosci wiatru";
+            break;
+        }
+        else if (isdigit(linia[p])) {
+
+            if (predkosc == 2) {
+                output << " wezlow w porywach do ";
+
+            }
+            output << linia[p];
+            predkosc++;
+        }
+        p++;
+    }
+    if (predkosc < 4) {
+        output << " wezlow " << endl;
+    }
+}
+
+void temperatura(char linia[100], int& p, ostream& output) {
+    output << "temperatura: ";
+    while (linia[p] != '/')
+    {
+        p++;
+    }
+    output << linia[p - 2] << linia[p - 1];
+    output << " stopni C " << endl;
+}
+
+void cisnienie(char linia[100], int& p, ostream& output) {
+    int cisnienie = 0;
+    output << "cisnienie atmosferyczne: ";
+    while (linia[p] != 'Q')
+    {
+        p++;
+    }
+    output << linia[p + 1] << linia[p + 2] << linia[p + 3] << linia[p + 4];
+    output << " hPa" << endl << endl << endl;
+}
